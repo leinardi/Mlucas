@@ -302,6 +302,16 @@ The (very rough) time estimates are for 1000 iterations done using 4 or more cor
 	-s/-m means Lucas-Lehmer test iterations with initial seed 4, -f means Pe'pin-test
 	squarings with initial seed 3.
 
+ -loop {int}
+	Repeat the self-tests selected by the other options {int} times in the same process, or until
+	one of them fails if {int} is 0. With any {int} other than 1 the run stops at the first radix set
+	which fails (see the note on the exit status in section [1]), without trying the remaining ones.
+	Only the first pass writes cfg-file entries.
+	Unless -shift is used, each test continues with the residue shift count left by the one before
+	it, so the passes differ from each other; with '-shift 0' every pass does the same computation.
+	This is meant for stability testing, where restarting the program for every pass leaves the
+	CPU idle in between.
+
 ======================
 
 [9]: P-1 Factoring:

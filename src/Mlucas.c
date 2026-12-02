@@ -4033,6 +4033,7 @@ int 	main(int argc, char *argv[])
 	double	roerr_avg = 0, roerr_max = 0;
 	int		radix_set, radix_best, nradix_set_succeed;
 	int		selftest_fail = 0;	// Number of radix sets which gave a wrong residue or were halted by an error
+	uint32	nloop = 1, iloop = 0;	// -loop: number of passes over the self-tests (0 = until one fails), and passes done
 
 	uint32 mvec_res_t_idx = 0;	/* Lookup index into the res_triplet table */
 	uint32 new_data;
@@ -4186,6 +4187,15 @@ just below the upper limit for each FFT lengh in some subrange of the self-tests
 			// Must be < 2^32:
 			ASSERT(!(i64arg>>32), "#iters argument must be < 2^32 ... halting.");
 			iters = (uint32)i64arg;
+		}
+
+		else if(STREQ(stFlag, "-loop"))
+		{
+			snprintf(stFlag, sizeof(stFlag), "%s", argv[nargs++]);
+			i64arg = atoll(stFlag);
+			// Must be < 2^32:
+			ASSERT(!(i64arg>>32), "-loop argument must be < 2^32 ... halting.");
+			nloop = (uint32)i64arg;
 		}
 
 		else if(STREQ(stFlag, "-fft") || STREQ(stFlag, "-fftlen"))
@@ -4760,6 +4770,7 @@ TIMING_TEST_LOOP:
 	/* What's the max. FFT length (in K) for the set of self-tests? */
 	maxFFT = MvecPtr[finish-1].fftLength;
 
+SELFTEST_LOOP:	// -loop returns to here for each further pass
 	for (xNum = start; xNum < finish; xNum++)    /* Step through the exponents */
 	{
 		new_data = FALSE;	Res64 = Res36m1 = Res35m1 = 0ull;
@@ -4842,6 +4853,8 @@ TIMING_TEST_LOOP:
 				fprintf(stderr, "***** Excessive level of roundoff error detected - this radix set will not be used. *****\n");
 				if(radset >= 0)	// If user-specified radix set, do only that one:
 					goto DONE;
+				if(selftest_fail && nloop != 1)	// -loop: a stability test ends at the first failure
+					goto DONE;
 				runtime = 0.0; ++radix_set; continue;
 			}
 			else if(retVal)	// Bzzzzzzzzzzzt!!! That answer is incorrect. The penalty is death:
@@ -4853,6 +4866,8 @@ TIMING_TEST_LOOP:
 				if( !userSetExponent && ((iters == 100) || (iters == 1000) || (iters == 10000)) )
 					fprintf(stderr, "Error detected - this radix set will not be used.\n");
 				if(radset >= 0)	// If user-specified radix set, do only that one:
+					goto DONE;
+				if(selftest_fail && nloop != 1)	// -loop: a stability test ends at the first failure
 					goto DONE;
 				runtime = 0.0; ++radix_set; continue;
 			}
@@ -4880,6 +4895,7 @@ TIMING_TEST_LOOP:
 					nradix_set_succeed++;
 				} else {
 					++selftest_fail;	// Residue differs from that of the first radix set
+					if(nloop != 1) goto DONE;	// -loop: a stability test ends at the first failure
 					runtime = 0.0; ++radix_set; continue;
 				}
 			} else {	// If not a new-data self-tests (i.e. it's a regular -s one), getting here means the current radset succeeded:
@@ -4924,6 +4940,8 @@ TIMING_TEST_LOOP:
 		{
 			sprintf(cbuf, "INFO: %d of %d radix-sets at FFT length %u K passed - writing cfg-file entry.\n",nradix_set_succeed,radix_set,iarg);
 			fprintf(stderr,"%s", cbuf);
+			// -loop: the first pass wrote the cfg-file entry for this FFT length, later ones only test
+			if(iloop) continue;
 
 			/* Divide by the number of iterations done in the self-test: */
 		#ifdef MULTITHREAD	// In || mode the mod_square routines use getRealTime() to accumulate wall-clock time, thus CLOCKS_PER_SEC not needed
@@ -4984,6 +5002,11 @@ TIMING_TEST_LOOP:
 	}
 
 DONE:
+	// -loop: repeat the self-tests until the requested number of passes is done or one of them fails
+	if(selfTest && !selftest_fail && (++iloop < nloop || !nloop)) {
+		fprintf(stderr, "INFO: self-test pass %u done, starting the next.\n\n", iloop);
+		goto SELFTEST_LOOP;
+	}
 	if(selftest_fail)
 		fprintf(stderr, "ERROR: %d radix set%s failed the self-test.\n", selftest_fail, selftest_fail == 1 ? "" : "s");
 	fprintf(stderr, "\n  Done ...\n\n");
