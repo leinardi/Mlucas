@@ -4032,6 +4032,7 @@ int 	main(int argc, char *argv[])
 	double	runtime,/* wruntime, */ runtime_best,wruntime_best, tdiff;	// v20: w-prefixed are weighted by associated ROEs
 	double	roerr_avg = 0, roerr_max = 0;
 	int		radix_set, radix_best, nradix_set_succeed;
+	int		selftest_fail = 0;	// Number of radix sets which gave a wrong residue or were halted by an error
 
 	uint32 mvec_res_t_idx = 0;	/* Lookup index into the res_triplet table */
 	uint32 new_data;
@@ -4835,6 +4836,9 @@ TIMING_TEST_LOOP:
 				|| (iters ==  1000 && MME > 0.42   )
 				|| (iters == 10000 && MME >=0.4375 ) ) )
 			{
+				// A run which completed with the correct residue merely loses this radix set; one which was halted or
+				// gave a wrong residue is a failure:
+				if(retVal) { printMlucasErrCode(retVal); ++selftest_fail; }
 				fprintf(stderr, "***** Excessive level of roundoff error detected - this radix set will not be used. *****\n");
 				if(radset >= 0)	// If user-specified radix set, do only that one:
 					goto DONE;
@@ -4843,6 +4847,9 @@ TIMING_TEST_LOOP:
 			else if(retVal)	// Bzzzzzzzzzzzt!!! That answer is incorrect. The penalty is death:
 			{
 				printMlucasErrCode(retVal);
+				// A leading radix which this build or CPU does not support is skipped, anything else is a failure:
+				if((retVal & 0xff) != ERR_RADIX0_UNAVAILABLE && (retVal & 0xff) != ERR_SKIP_RADIX_SET)
+					++selftest_fail;
 				if( !userSetExponent && ((iters == 100) || (iters == 1000) || (iters == 10000)) )
 					fprintf(stderr, "Error detected - this radix set will not be used.\n");
 				if(radset >= 0)	// If user-specified radix set, do only that one:
@@ -4872,6 +4879,7 @@ TIMING_TEST_LOOP:
 				{
 					nradix_set_succeed++;
 				} else {
+					++selftest_fail;	// Residue differs from that of the first radix set
 					runtime = 0.0; ++radix_set; continue;
 				}
 			} else {	// If not a new-data self-tests (i.e. it's a regular -s one), getting here means the current radset succeeded:
@@ -4976,8 +4984,11 @@ TIMING_TEST_LOOP:
 	}
 
 DONE:
+	if(selftest_fail)
+		fprintf(stderr, "ERROR: %d radix set%s failed the self-test.\n", selftest_fail, selftest_fail == 1 ? "" : "s");
 	fprintf(stderr, "\n  Done ...\n\n");
-	return(0);
+	// A nonzero exit status tells a calling script or program that a self-test failed:
+	return(selftest_fail ? EXIT_FAILURE : 0);
 }
 
 /******************/

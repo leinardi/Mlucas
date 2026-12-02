@@ -107,6 +107,11 @@ Supported command-line arguments:
 	only be written to the resulting mlucas.cfg file if the timing-test results match each other.
 	This is important for tuning code parameters to your particular platform.
 
+	Exit status: a self-test exits with status 0 if every radix set either passed or was merely
+	rejected for its roundoff error level while still producing the correct residue, and with a
+	nonzero status if one or more radix sets gave a wrong residue or were halted by an error, which
+	indicates a problem with the build or with the hardware.
+
 Options - again note the user can override the default iteration count based on #threads via
 '-iters {+int}', though only 100|1000|10000-iteration cases have precomputed reference residues.
 The (very rough) time estimates are for 1000 iterations done using 4 or more cores.
