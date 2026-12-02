@@ -312,6 +312,15 @@ The (very rough) time estimates are for 1000 iterations done using 4 or more cor
 	This is meant for stability testing, where restarting the program for every pass leaves the
 	CPU idle in between.
 
+ -report {file}
+	Append the outcome of each self-test to {file} as JSON, one object per line, for programs which
+	run the self-tests: a "radix_set" object for every radix set tried, with its status ("passed",
+	"roundoff" for a correct residue at an unacceptable roundoff error level, "skipped" or "failed"),
+	the error code if any, the maximum roundoff error and the runtime; a "fft_length" object with the
+	number of radix sets which passed at each FFT length; and a final "done" object. {file} can be a
+	FIFO or a descriptor inherited from the calling program (/dev/fd/N). Do not use /dev/stdout, as the
+	program prints some of its startup information there.
+
 ======================
 
 [9]: P-1 Factoring:

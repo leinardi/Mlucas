@@ -4011,6 +4011,42 @@ and related params as per the PrimeNet v5 API - Mlucas supports only a subset of
 		char    *comment;    // Comment line in worktodo.txt
 	}
 ***************************************************************************************/
+/* -report: one JSON object per line for each radix set and each FFT length of a self-test, for programs which
+run the self-tests and need their outcome without parsing the text written for people.
+*/
+static FILE *selftest_report_fp = 0x0;
+
+// status is one of "passed", "roundoff" (correct residue, but this radix set is not used), "skipped" or "failed";
+// err is the Mlucas error code, if any; runtime is only meaningful for a run which completed:
+static void selftest_report(const char *status, uint32 pass, uint32 kblocks, int radix_set, uint32 iters, uint32 err, double runtime)
+{
+	FILE *fp = selftest_report_fp;
+	uint32 i, nrad = 0, rad[10] = {0};
+	if(!fp) return;
+	err &= 0xff;
+	get_fft_radices(kblocks, radix_set, &nrad, rad, 10);
+	fprintf(fp, "{\"type\":\"radix_set\",\"pass\":%u,\"number\":\"%s\",\"fft_k\":%u,\"radix_set\":%d,\"radices\":[", pass, PSTRING, kblocks, radix_set);
+	for(i = 0; i < nrad; i++) { fprintf(fp, "%s%u", i ? "," : "", rad[i]); }
+	fprintf(fp, "],\"iters\":%u,\"status\":\"%s\"", iters, status);
+	if(err > 0 && err <= ERR_MAX)
+		fprintf(fp, ",\"error\":\"%s\"", err_code[err-1]);
+	else
+		fprintf(fp, ",\"error\":null");
+	// A halted run can leave a NaN here, which JSON cannot represent:
+	if(MME == MME)
+		fprintf(fp, ",\"max_err\":%.9f", MME);
+	else
+		fprintf(fp, ",\"max_err\":null");
+	if(STREQ(status, "passed") || STREQ(status, "roundoff")) {
+	#ifndef MULTITHREAD	// Unthreaded builds time the run in clock() ticks
+		runtime /= CLOCKS_PER_SEC;
+	#endif
+		fprintf(fp, ",\"seconds\":%.3f}\n", runtime);
+	} else
+		fprintf(fp, ",\"seconds\":null}\n");
+	fflush(fp);
+}
+
 int 	main(int argc, char *argv[])
 {
 	int		retVal=0;
@@ -4187,6 +4223,14 @@ just below the upper limit for each FFT lengh in some subrange of the self-tests
 			// Must be < 2^32:
 			ASSERT(!(i64arg>>32), "#iters argument must be < 2^32 ... halting.");
 			iters = (uint32)i64arg;
+		}
+
+		else if(STREQ(stFlag, "-report"))
+		{
+			snprintf(stFlag, sizeof(stFlag), "%s", argv[nargs++]);
+			// Append mode, so that an existing file is kept and a FIFO or /dev/fd/N of the caller works:
+			selftest_report_fp = fopen(stFlag, "a");
+			ASSERT(selftest_report_fp != 0x0, "Unable to open the -report file.");
 		}
 
 		else if(STREQ(stFlag, "-loop"))
@@ -4850,6 +4894,7 @@ SELFTEST_LOOP:	// -loop returns to here for each further pass
 				// A run which completed with the correct residue merely loses this radix set; one which was halted or
 				// gave a wrong residue is a failure:
 				if(retVal) { printMlucasErrCode(retVal); ++selftest_fail; }
+				selftest_report(retVal ? "failed" : "roundoff", iloop, iarg, radix_set, iters, retVal, runtime);
 				fprintf(stderr, "***** Excessive level of roundoff error detected - this radix set will not be used. *****\n");
 				if(radset >= 0)	// If user-specified radix set, do only that one:
 					goto DONE;
@@ -4861,8 +4906,11 @@ SELFTEST_LOOP:	// -loop returns to here for each further pass
 			{
 				printMlucasErrCode(retVal);
 				// A leading radix which this build or CPU does not support is skipped, anything else is a failure:
-				if((retVal & 0xff) != ERR_RADIX0_UNAVAILABLE && (retVal & 0xff) != ERR_SKIP_RADIX_SET)
+				if((retVal & 0xff) != ERR_RADIX0_UNAVAILABLE && (retVal & 0xff) != ERR_SKIP_RADIX_SET) {
 					++selftest_fail;
+					selftest_report("failed", iloop, iarg, radix_set, iters, retVal, 0.0);
+				} else
+					selftest_report("skipped", iloop, iarg, radix_set, iters, retVal, 0.0);
 				if( !userSetExponent && ((iters == 100) || (iters == 1000) || (iters == 10000)) )
 					fprintf(stderr, "Error detected - this radix set will not be used.\n");
 				if(radset >= 0)	// If user-specified radix set, do only that one:
@@ -4873,6 +4921,7 @@ SELFTEST_LOOP:	// -loop returns to here for each further pass
 			}
 			else if(radset >= 0)	// If user-specified radix set, do only that one:
 			{
+				selftest_report("passed", iloop, iarg, radix_set, iters, 0, runtime);
 				goto DONE;
 			}
 			else if(new_data)	// New self-test residues being computed - write to .cfg file if get a consensus value:
@@ -4895,12 +4944,15 @@ SELFTEST_LOOP:	// -loop returns to here for each further pass
 					nradix_set_succeed++;
 				} else {
 					++selftest_fail;	// Residue differs from that of the first radix set
+					selftest_report("failed", iloop, iarg, radix_set, iters, ERR_INCORRECT_RES64, 0.0);
 					if(nloop != 1) goto DONE;	// -loop: a stability test ends at the first failure
 					runtime = 0.0; ++radix_set; continue;
 				}
 			} else {	// If not a new-data self-tests (i.e. it's a regular -s one), getting here means the current radset succeeded:
 				nradix_set_succeed++;
 			}
+
+			selftest_report("passed", iloop, iarg, radix_set, iters, 0, runtime);
 
 			/* 16 Dec 2007: Added the (runtime != 0) here to workaround the valid-timing-test-but-runtime = 0
 			issue on systems with round-to-nearest-second granularity of the clock() function: */
@@ -4927,6 +4979,11 @@ SELFTEST_LOOP:	// -loop returns to here for each further pass
 
 			fprintf(stderr, "\n");
 			++radix_set;
+		}
+
+		if(selftest_report_fp) {
+			fprintf(selftest_report_fp, "{\"type\":\"fft_length\",\"pass\":%u,\"fft_k\":%u,\"passed\":%d,\"tested\":%d}\n", iloop, iarg, nradix_set_succeed, radix_set);
+			fflush(selftest_report_fp);
 		}
 
 		// If get no successful reference-Res64-matching results, or less than half of results @this FFT length match, skip it:
@@ -5006,6 +5063,10 @@ DONE:
 	if(selfTest && !selftest_fail && (++iloop < nloop || !nloop)) {
 		fprintf(stderr, "INFO: self-test pass %u done, starting the next.\n\n", iloop);
 		goto SELFTEST_LOOP;
+	}
+	if(selftest_report_fp) {
+		fprintf(selftest_report_fp, "{\"type\":\"done\",\"passes\":%u,\"failed\":%d}\n", iloop, selftest_fail);
+		fclose(selftest_report_fp); selftest_report_fp = 0x0;
 	}
 	if(selftest_fail)
 		fprintf(stderr, "ERROR: %d radix set%s failed the self-test.\n", selftest_fail, selftest_fail == 1 ? "" : "s");
