@@ -1,0 +1,26 @@
+case	res64	source
+c1-ll-shift0	85301536E4CA9B11	nosimd and avx2 of main
+c1-ll-shift105588	85301536E4CA9B11	nosimd and avx2 of main
+c1-prp-shift0	5626DEB6B07622F3	nosimd and avx2 of main
+c1-prp-shift5406	5626DEB6B07622F3	nosimd and avx2 of main
+c1-8k-iters1000-1thread	2FD5120BEC41F449	nosimd and avx2 of main
+c2-4k	7AFD2F95BF1D2361	nosimd and avx2 of main
+c2-8k	85301536E4CA9B11	nosimd and avx2 of main
+c3-15k-shift0	2E13A705FBF21CCB	nosimd and avx2 of main
+c3-15k-shift12345	2E13A705FBF21CCB	nosimd and avx2 of main
+c3-704k-shift0	7841B14AA240BC68	nosimd and avx2 of main
+c3-704k-shift12345	7841B14AA240BC68	nosimd and avx2 of main
+c4-F22-224k-shift0	9201143390F3828D	nosimd and avx2 of main
+c4-F22-224k-shift12345	9201143390F3828D	nosimd and avx2 of main
+c4-F23-448k-shift0	9C3F8E29B397B32B	nosimd and avx2 of main
+c4-F23-448k-shift12345	9C3F8E29B397B32B	nosimd and avx2 of main
+c4-F24-896k-shift0	DB9F01963ED9DC8B	nosimd and avx2 of main
+c4-F24-896k-shift12345	DB9F01963ED9DC8B	nosimd and avx2 of main
+c4-F25-1792k-shift0	376C33921E5F675F	nosimd and avx2 of main
+c4-F25-1792k-shift12345	376C33921E5F675F	nosimd and avx2 of main
+c5-m1008k-1thread	15B595B9DE6399A3	nosimd of main; avx2 of main gave 0000000000000000
+c5-m1008k-4threads	15B595B9DE6399A3	nosimd of main; avx2 of main gave 0000000000000000
+c5-m4032k-1thread	99D05C8A80D2C4AB	nosimd and avx2 of main
+c5-m4032k-2threads	99D05C8A80D2C4AB	nosimd of main (1 thread); avx2 of main gave no residue
+c5-F24-1008k-1thread	DB9F01963ED9DC8B	nosimd and avx2 of main
+c5-F24-1008k-4threads	DB9F01963ED9DC8B	nosimd of main; avx2 of main gave no residue
