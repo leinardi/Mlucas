@@ -51,7 +51,8 @@ for arg in "$@"; do
 done
 
 # ---------------------------------------------------------------------------------------------
-# The cases: id|Mlucas arguments. ALL is every CPU, as upstream CI runs. Every run starts in an
+# The cases: id|Mlucas arguments. ALL is 4 threads, as upstream CI runs on its 4-CPU runners (more
+# threads trip "more threads than this leading radix can handle" at the small lengths). Every run starts in an
 # empty directory with -iters 100 (or 1000), so Mlucas also checks its own reference residues.
 # ---------------------------------------------------------------------------------------------
 cases() {
@@ -96,12 +97,13 @@ ladders() {
 }
 
 THREADS=$(nproc --all)
+CI_THREADS=${CI_THREADS:-4}
 if [[ -n $LIST_CASES ]]; then
-	ALL=${CASES_CPU:-0:$((THREADS - 1))}
+	ALL=${CASES_CPU:-0:$((CI_THREADS - 1))}
 	cases
 	exit 0
 fi
-ALL=0:$((THREADS - 1))
+ALL=0:$((CI_THREADS - 1))
 
 # ---------------------------------------------------------------------------------------------
 # Detach: run again in the background, immune to the session closing, and follow the log
@@ -141,6 +143,7 @@ for flag in avx512f avx512cd avx512dq avx512bw avx512vl; do
 done
 CPU_MODEL=$(grep -m1 'model name' /proc/cpuinfo | sed 's/.*: //')
 echo "CPU: $CPU_MODEL, $THREADS CPUs"
+[[ $THREADS -ge $CI_THREADS ]] || die "needs at least $CI_THREADS CPUs"
 
 need=()
 for tool in gcc make git; do command -v "$tool" >/dev/null || need+=("$tool"); done
@@ -160,8 +163,9 @@ mkdir -p "$OUT/logs"
 {
 	echo "date: $(date -u)"
 	echo "cpu: $CPU_MODEL"
-	echo "threads: $THREADS"
+	echo "cpus: $THREADS, runs use $CI_THREADS threads (-cpu $ALL) unless the case says otherwise"
 	echo "kernel: $(uname -r)"
+	# shellcheck source=/dev/null # the system's file, not part of this script
 	echo "os: $(. /etc/os-release && echo "$PRETTY_NAME")"
 	echo "gcc: $(gcc --version | head -n1)"
 	echo "avx512 flags: $(grep -o 'avx512[a-z0-9_]*' /proc/cpuinfo | sort -u | tr '\n' ' ')"
@@ -219,7 +223,7 @@ parse() {
 			if (match($0, /MaxErr = [0-9]+\.[0-9]+/)) err = substr($0, RSTART + 9, RLENGTH - 9)
 			next
 		}
-		/Res64 Error|ERROR|Halting|Return with code|Assertion|nonzero exit carry|roundoff/ {
+		/Res64 Error|ERROR|Halting|Return with code|Assertion|nonzero exit carry|roundoff|skipping this radix set|more threads than/ {
 			line = $0; gsub(/\t/, " ", line); if (length(line) > 140) line = substr(line, 1, 140)
 			note = (note == "" ? line : note " | " line)
 		}
@@ -283,17 +287,25 @@ awk -F'\t' '
 		if (!(key in order)) { order[key] = ++k; keys[k] = key }
 		r = ref[$2]
 		v = "OK"
-		if ($4 == "-") v = "NO-RESIDUE"
+		if ($4 == "-") {
+			if ($6 ~ /skipping this radix set|more threads than|ERR_RADIX0_UNAVAILABLE|ERR_SKIP_RADIX_SET/) v = "SKIP"
+			else if ($6 ~ /Halting|nonzero exit carry|roundoff|ERR_ROUNDOFF|ERR_CARRY/) v = "HALT"
+			else if ($6 ~ /Assertion|ERR_ASSERT/) v = "ASSERT"
+			else v = "NO-RESIDUE"
+		}
 		else if (r != "" && $4 != r) v = "WRONG"
 		else if (r == "" && $2 !~ /^c6-/) v = "NO-REFERENCE"
 		if ($6 ~ /Res64 Error/) v = "WRONG"
 		if (v == "OK" && $5 != "-" && $5 + 0 >= 0.4) v = "OK-HIGH-ERR"
 		if (v == "OK" && $6 ~ /ERROR|Halting|nonzero exit carry|Assertion/) v = "ERROR"
-		n[key]++; if (v != "OK") { bad[key]++; what[key] = what[key] " " $3 "=" v }
+		if (v == "SKIP") { skip[key]++; next }
+		n[key]++; if (v != "OK") { bad[key]++; nw[key]++; if (nw[key] <= 6) what[key] = what[key] " " $3 "=" v }
 	}
 	END {
 		for (i = 1; i <= k; i++) {
 			key = keys[i]; split(key, p, "|")
+			if (nw[key] > 6) what[key] = what[key] " (+" nw[key] - 6 " more)"
+			if (skip[key]) what[key] = what[key] " (" skip[key] " skipped)"
 			printf "%s\t%s\t%d/%d\t%s\t%s\n", p[1], p[2], n[key] - bad[key], n[key], exitc[key], what[key]
 		}
 	}
@@ -306,8 +318,10 @@ awk -F'\t' '
 	cat "$OUT/machine.txt"
 	echo "~~~"
 	echo
-	echo "Each cell: radix sets whose Res64 matched the AVX2/NOSIMD reference (and Mlucas's own"
-	echo "table), out of those that printed a radix set; then the exit status; then each other one."
+	echo "Each cell: radix sets whose Res64 matched the AVX2/NOSIMD reference (and Mlucas's own table)"
+	echo "out of those run, the exit status, then the others: WRONG (wrong Res64), HALT (fatal roundoff"
+	echo "or carry error), ASSERT, OK-HIGH-ERR (right Res64, MaxErr >= 0.4), NO-RESIDUE. Skipped radix"
+	echo "sets (unsupported by the build) are only counted. Self-test (c6) residues are checked by Mlucas."
 	echo
 	header="| case |"
 	rule="| --- |"
