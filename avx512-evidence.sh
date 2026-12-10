@@ -21,12 +21,11 @@ REPO=https://github.com/leinardi/Mlucas.git
 SCRIPT_REF=avx512-evidence
 # Trees: name, fork branch, the exact commit expected at its tip
 TREES=(
-	"main avx512/main a75ab56d967e4c448c34e1f9ac5f815cf15d0cdc"
-	"pr211-214 avx512/pr211-214 b4112c307182a347db64807bffab298a32c48d24"
-	"pr364 avx512/pr364 d275c500e8a8e1d2cdacb2b589db6ba0d5fe0c11"
-	"pr319 avx512/pr319 2984e8e0fad4c4616771509f656f72897d13cac9"
-	"pr1008 avx512/pr1008 f114ee2267784f6d3ce379a9ee9fb1db6ae38f7b"
-	"all avx512/all 76b4f07aa33ea4da264fc3bb2f646844c7e9366f"
+	"main avx512/main 2312029ea9759276f1df9f1f8e75b03f88316593"
+	"pr364 avx512/pr364 a8127f84ab91feacc31e153120e1c21952717845"
+	"pr319 avx512/pr319 2f47c077598e504a285d003dc9de73475f621514"
+	"pr1008 avx512/pr1008 cc3c7af2bff981d5a4abc92a383635439d47fbed"
+	"all avx512/all 57e7cb4fe43cc7d50ab4d4ee13eaae1578ed71a6"
 )
 BASE=${AVX512_EVIDENCE_DIR:-$HOME/avx512-evidence}
 LOG=$BASE/run.log
@@ -56,14 +55,14 @@ done
 # empty directory with -iters 100 (or 1000), so Mlucas also checks its own reference residues.
 # ---------------------------------------------------------------------------------------------
 cases() {
-	# 1. #211 + #214: 8K radix set 16,16,16 halts with ERR_CARRY at iteration 1 (LL and PRP)
+	# 1. #211 + #214 (merged, in main since 2312029): 8K radix set 16,16,16 halts with ERR_CARRY at iteration 1 (LL and PRP)
 	echo "c1-ll-shift0|-fft 8 -iters 100 -radset 16,16,16 -shift 0 -cpu $ALL"
 	echo "c1-ll-shift105588|-fft 8 -iters 100 -radset 16,16,16 -shift 105588 -cpu $ALL"
 	echo "c1-prp-shift0|-prp -fft 8 -iters 100 -radset 16,16,16 -shift 0 -cpu $ALL"
 	echo "c1-prp-shift5406|-prp -fft 8 -iters 100 -radset 16,16,16 -shift 5406 -cpu $ALL"
 	#    The same length as a stability tester runs it: every radix set, 1000 iterations, one thread
 	echo "c1-8k-iters1000-1thread|-fft 8 -iters 1000 -shift 0 -cpu 0"
-	# 2. #211 + #214: all-zero residues with leading radix 8 at 4K and 8K (every radix set)
+	# 2. #211 + #214 (merged): all-zero residues with leading radix 8 at 4K and 8K (every radix set)
 	echo "c2-4k|-fft 4 -iters 100 -shift 0 -cpu $ALL"
 	echo "c2-8k|-fft 8 -iters 100 -shift 0 -cpu $ALL"
 	# 3. #364: wrong PRP-3 residues at 15K (60,8,16) and 704K (44,8,8,8,16)
