@@ -6,10 +6,10 @@ computed on the AVX2 and NOSIMD builds of the same `main` (`avx512-references.ts
 
 | Tree (fork branch) | Contents |
 | --- | --- |
-| `avx512/main` | upstream `main` at 2312029, which has #211, #214, #240 and #389 |
+| `avx512/main` | upstream `main` at 7f8319c, which has #207, #211, #214, #240 and #389 |
 | `avx512/pr364` | `main` + #364 |
 | `avx512/pr319` | `main` + #319 |
-| `avx512/pr1008` | `main` + #205 (which carries #175 and #204's change) + #207 |
+| `avx512/pr1008` | `main` + #205 (which carries #175 and #204's change) |
 | `avx512/all` | `main` + all of the above |
 
 ## Run

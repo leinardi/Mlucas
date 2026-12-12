@@ -21,11 +21,11 @@ REPO=https://github.com/leinardi/Mlucas.git
 SCRIPT_REF=avx512-evidence
 # Trees: name, fork branch, the exact commit expected at its tip
 TREES=(
-	"main avx512/main 2312029ea9759276f1df9f1f8e75b03f88316593"
-	"pr364 avx512/pr364 a8127f84ab91feacc31e153120e1c21952717845"
-	"pr319 avx512/pr319 2f47c077598e504a285d003dc9de73475f621514"
-	"pr1008 avx512/pr1008 cc3c7af2bff981d5a4abc92a383635439d47fbed"
-	"all avx512/all 57e7cb4fe43cc7d50ab4d4ee13eaae1578ed71a6"
+	"main avx512/main 7f8319ce4bb1e4103b0f1f05dc00a40c67cb18e0"
+	"pr364 avx512/pr364 75e621060fa715cbd2c84eb0d1d5ae8808898dfc"
+	"pr319 avx512/pr319 9b0344f43d8271351bfae80e75adacba3036ff89"
+	"pr1008 avx512/pr1008 3a94ad2b722fa730af721a879a360e99e7a7b69f"
+	"all avx512/all fb7902a618148507dc2b7f4589aba605855ac3ef"
 )
 BASE=${AVX512_EVIDENCE_DIR:-$HOME/avx512-evidence}
 LOG=$BASE/run.log
@@ -77,7 +77,7 @@ cases() {
 		echo "c4-F$f-${fft}k-shift0|-f $f -fft $fft -iters 100 -shift 0 -cpu $ALL"
 		echo "c4-F$f-${fft}k-shift12345|-f $f -fft $fft -iters 100 -shift 12345 -cpu $ALL"
 	done
-	# 5. #205 + #207: radix 1008, Mersenne (every radix set) and F24 (radix set 0), 1 and 4 threads
+	# 5. #205 (#207 merged, in main since 7f8319c): radix 1008, Mersenne (every radix set) and F24 (radix set 0), 1 and 4 threads
 	#    (1008K and 4032K have no self-test exponent: these are the ones #224 and #207 use)
 	echo "c5-m1008k-1thread|-m 18999997 -fft 1008 -iters 100 -radset 0 -shift 0 -cpu 0"
 	echo "c5-m1008k-4threads|-m 18999997 -fft 1008 -iters 100 -radset 0 -shift 0 -cpu 0:3"
